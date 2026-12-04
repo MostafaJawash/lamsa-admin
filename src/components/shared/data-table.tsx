@@ -36,22 +36,31 @@ type DataTableProps<T> = {
   /** Shows skeleton rows instead of data (first load). */
   loading?: boolean;
   skeletonRows?: number;
+  /** Extra classes for one row (e.g. a highlight); also set on the mobile card. */
+  rowClassName?: (row: T) => string | undefined;
 };
 
 /** One row as a card: the same `cell` renderers as the table, so both layouts show the same data. */
 function RowCard<T>({
   columns,
   row,
+  className,
 }: {
   columns: readonly Column<T>[];
   row: T;
+  className?: string;
 }) {
   const media = columns.find((c) => c.mobile === "media");
   const title = columns.find((c) => c.mobile === "title");
   const actions = columns.find((c) => c.mobile === "actions");
   const fields = columns.filter((c) => !c.mobile);
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3">
+    <li
+      className={cn(
+        "flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 transition-colors duration-1000",
+        className,
+      )}
+    >
       {media || title ? (
         <div className="flex items-start gap-3">
           {media ? <div className="shrink-0">{media.cell(row)}</div> : null}
@@ -95,6 +104,7 @@ export function DataTable<T>({
   emptyMessage,
   loading = false,
   skeletonRows = 8,
+  rowClassName,
 }: DataTableProps<T>) {
   const mobile = useIsMobile();
   if (!loading && rows.length === 0)
@@ -109,7 +119,12 @@ export function DataTable<T>({
               </li>
             ))
           : rows.map((row) => (
-              <RowCard key={rowKey(row)} columns={columns} row={row} />
+              <RowCard
+                key={rowKey(row)}
+                columns={columns}
+                row={row}
+                className={rowClassName?.(row)}
+              />
             ))}
       </ul>
     );
@@ -144,7 +159,10 @@ export function DataTable<T>({
               </TableRow>
             ))
           : rows.map((row) => (
-              <TableRow key={rowKey(row)}>
+              <TableRow
+                key={rowKey(row)}
+                className={cn("duration-1000", rowClassName?.(row))}
+              >
                 {columns.map((column) => (
                   <TableCell
                     key={column.key}

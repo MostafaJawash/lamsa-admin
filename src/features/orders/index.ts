@@ -6,6 +6,7 @@
  */
 export { useOrder, useOrders, useOrderStats } from "./api";
 export { StatusBadge } from "./components/status-badge";
+export { clearNewOrders, markNewOrder, useNewOrderIds } from "./new-orders";
 export { totalLines } from "./totals";
 export { AddressCard } from "./components/address-card";
 export { OrderDetailView } from "./components/order-detail-view";

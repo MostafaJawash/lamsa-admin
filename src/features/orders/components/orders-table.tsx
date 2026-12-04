@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
 import { m } from "@/messages";
 
+import { useNewOrderIds } from "../new-orders";
 import { totalLines } from "../totals";
 import type { OrderSummary } from "../types";
 import { StatusBadge } from "./status-badge";
@@ -27,18 +28,29 @@ export function OrdersTable({
   hideCustomer = false,
 }: Props) {
   const t = m.orders;
+  const newIds = useNewOrderIds();
   const columns: Column<OrderSummary>[] = [
     {
       key: "number",
       mobile: "title",
       header: t.columns.number,
       cell: (order) => (
-        <Link
-          to={`/orders/${order.id}`}
-          className="font-medium tabular-nums hover:text-brand"
-        >
-          #{order.id}
-        </Link>
+        <span className="inline-flex items-center gap-2">
+          <Link
+            to={`/orders/${order.id}`}
+            className="font-medium tabular-nums hover:text-brand"
+          >
+            #{order.id}
+          </Link>
+          {newIds.has(order.id) ? (
+            <span
+              data-testid="new-order-badge"
+              className="inline-flex items-center rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-white"
+            >
+              {t.newBadge}
+            </span>
+          ) : null}
+        </span>
       ),
     },
     {
@@ -118,6 +130,9 @@ export function OrdersTable({
       }
       rows={rows}
       rowKey={(order) => order.id}
+      rowClassName={(order) =>
+        newIds.has(order.id) ? "bg-brand-soft" : undefined
+      }
       loading={loading}
       emptyTitle={t.empty}
       emptyMessage={emptyMessage}

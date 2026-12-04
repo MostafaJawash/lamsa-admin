@@ -2,6 +2,7 @@ import { Navigate, Outlet } from "react-router";
 
 import { ErrorState } from "@/components/shared/error-state";
 import { Button } from "@/components/ui/button";
+import { RealtimeConnection } from "@/features/realtime";
 import { logout } from "@/lib/auth/session";
 import { m } from "@/messages";
 
@@ -28,5 +29,11 @@ export function AuthGuard() {
       </div>
     );
   }
-  return <Outlet />;
+  return (
+    <>
+      {/* Live updates are an enhancement: they start with the signed-in admin and end at logout. */}
+      <RealtimeConnection />
+      <Outlet />
+    </>
+  );
 }

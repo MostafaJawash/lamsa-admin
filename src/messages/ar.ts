@@ -722,6 +722,10 @@ export const ar = {
     emptyFiltered: "لا توجد طلبات تطابق الفلاتر المحددة.",
     emptyHint: "ستظهر هنا الطلبات فور وصولها.",
     orderNumber: "الطلب",
+    newBadge: "جديد",
+    realtime: {
+      newOrder: (id: number) => `طلب جديد #${id}`,
+    },
     columns: {
       number: "رقم الطلب",
       customer: "العميل",
