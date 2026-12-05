@@ -4,13 +4,18 @@ import { ApiError } from "@/lib/errors";
 import { m } from "@/messages";
 
 /**
- * In-memory session. Tokens live ONLY in this module's variables: never localStorage,
- * sessionStorage, cookies or IndexedDB (an XSS bug could read those). A hard reload
- * therefore ends the session and the user logs in again; that is deliberate (see README).
+ * Session with a persisted refresh token. The ACCESS token (and the user) live only in this
+ * module's variables; the REFRESH token is also kept in localStorage so the admin stays
+ * signed in across reloads and browser restarts until they log out (see README for the
+ * XSS trade-off). `initSession()` turns the stored refresh token into a live session
+ * before any protected route renders. Logout, a backend-rejected refresh and a non-admin
+ * account all remove the stored token.
  *
  * Refresh tokens are single-use on the backend, so refreshes are single-flight: any number
- * of callers share one in-flight request. A timer refreshes shortly before the access
- * token expires, and `api` refreshes once and retries when a call returns TOKEN_EXPIRED.
+ * of callers share one in-flight request, and a Web Lock serialises refreshes across tabs
+ * (the token is re-read from storage once the lock is held, so a tab never replays a token
+ * another tab just rotated). A timer refreshes shortly before the access token expires,
+ * and `api` refreshes once and retries when a call returns TOKEN_EXPIRED.
  */
 
 type TokenPair = components["schemas"]["TokenPair"];
@@ -23,6 +28,40 @@ export type SessionState =
 /** Refresh this long before the access token expires. */
 const REFRESH_MARGIN_MS = 60_000;
 const MIN_REFRESH_DELAY_MS = 5_000;
+
+/** The only thing persisted: the refresh token. Never the access token or the user. */
+export const REFRESH_TOKEN_STORAGE_KEY = "lamsa_admin_rt";
+const REFRESH_LOCK_NAME = "lamsa_admin_refresh";
+
+function readStoredToken(): string | null {
+  try {
+    return globalThis.localStorage?.getItem(REFRESH_TOKEN_STORAGE_KEY) || null;
+  } catch {
+    return null; // storage blocked: the session simply stays in-memory
+  }
+}
+
+function writeStoredToken(token: string): void {
+  try {
+    globalThis.localStorage?.setItem(REFRESH_TOKEN_STORAGE_KEY, token);
+  } catch {
+    // quota or blocked storage: the session still works until the next reload
+  }
+}
+
+function removeStoredToken(): void {
+  try {
+    globalThis.localStorage?.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+  } catch {
+    // nothing more to do
+  }
+}
+
+/** Runs `fn` under a cross-tab lock where the browser supports Web Locks. */
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks;
+  return locks ? (locks.request(REFRESH_LOCK_NAME, fn) as Promise<T>) : fn();
+}
 
 let accessToken: string | null = null;
 let refreshToken: string | null = null;
@@ -55,6 +94,7 @@ function scheduleRefresh(expiresInSeconds: number): void {
 function applyTokens(pair: TokenPair): void {
   accessToken = pair.access_token;
   refreshToken = pair.refresh_token;
+  writeStoredToken(pair.refresh_token);
   scheduleRefresh(pair.expires_in);
   setState({ status: "authenticated", user: pair.user });
 }
@@ -63,6 +103,7 @@ function clearTokens(notice: string | null): void {
   clearTimer();
   accessToken = null;
   refreshToken = null;
+  removeStoredToken();
   setState({ status: "anonymous", notice });
 }
 
@@ -114,13 +155,20 @@ export async function login(
 }
 
 export async function logout(): Promise<void> {
-  const token = refreshToken;
+  // Storage holds the newest token (another tab may have rotated it); revoke that one.
+  const token = readStoredToken() ?? refreshToken;
+  removeStoredToken(); // first, synchronously: nothing can restore the session after this
   clearTokens(null);
   if (token) await revokeOnServer(token);
 }
 
 async function doRefresh(): Promise<boolean> {
-  const token = refreshToken;
+  return withRefreshLock(refreshOnce);
+}
+
+async function refreshOnce(): Promise<boolean> {
+  // Inside the lock: prefer the stored token, which another tab may have rotated meanwhile.
+  const token = readStoredToken() ?? refreshToken;
   if (!token) return false;
   try {
     const { data, error, response } = await bareApi.POST("/auth/refresh", {
@@ -141,8 +189,8 @@ async function doRefresh(): Promise<boolean> {
     applyTokens(data);
     return true;
   } catch {
-    // Network failure or timeout: keep the session, try again soon.
-    scheduleRefresh(0);
+    // Network failure or timeout: keep the session (and the stored token), try again soon.
+    if (state.status === "authenticated") scheduleRefresh(0);
     return false;
   }
 }
@@ -154,3 +202,27 @@ export function refreshSession(): Promise<boolean> {
   });
   return inflightRefresh;
 }
+
+let initPromise: Promise<void> | null = null;
+
+/**
+ * Restores the session from the persisted refresh token, once per page load. Resolves when
+ * the attempt has finished, whatever its outcome: afterwards `getSessionState()` is either
+ * authenticated or anonymous. A rejected token is removed (with the "session ended" notice);
+ * on a network failure the token is kept so the next load can retry.
+ */
+export function initSession(): Promise<void> {
+  initPromise ??= (async () => {
+    if (state.status === "authenticated" || !readStoredToken()) return;
+    await refreshSession();
+  })();
+  return initPromise;
+}
+
+// Logout (or a rejected refresh) in another tab removes the shared token: follow it.
+globalThis.addEventListener?.("storage", (event) => {
+  const removed =
+    event.key === null ||
+    (event.key === REFRESH_TOKEN_STORAGE_KEY && event.newValue === null);
+  if (removed && state.status === "authenticated") clearTokens(null);
+});

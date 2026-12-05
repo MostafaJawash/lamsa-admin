@@ -101,7 +101,7 @@ Routes: `/products` (list), `/products/new` and `/products/:id/edit` (a full pag
 - Brand selects load the first 100 brands (the backend's page-size cap).
 - Image reordering uses earlier/later buttons, not drag-and-drop.
 - The stock-adjust `reason` is not stored by the backend.
-- A page reload ends the admin session by design, so e2e tests navigate by clicking.
+- A reload restores the admin session from the persisted refresh token (see Authentication and token storage). Existing e2e specs still navigate by clicking, which is simply how they were written.
 
 ## Dashboard (لوحة التحكم)
 
@@ -357,9 +357,12 @@ Playwright starts its own admin dev server on :5174 pointed at it. As in lamsa-w
 
 The dashboard calls the backend directly from the browser (no proxy layer: it is an internal tool, not a public site). Login is phone + password (`POST /auth/login`).
 
-- **Tokens live only in memory** (`src/lib/auth/session.ts`): never in `localStorage`, `sessionStorage`, cookies or IndexedDB. Storage that scripts can read means a single XSS bug can steal a 60-day refresh token; memory dies with the tab.
+- **Only the refresh token is persisted** (`localStorage`, key `lamsa_admin_rt`, `src/lib/auth/session.ts`), so the admin stays signed in across reloads and browser restarts until they log out. The access token and the user object live only in memory and are never written to any storage.
 - **Silent refresh while the app is open.** The access token lasts 15 minutes. A timer refreshes it a minute before expiry, and if a call still returns `401 TOKEN_EXPIRED` the client refreshes once and replays the request. Refresh tokens are single-use on the backend, so refreshes are single-flight: any number of callers share one request. If the backend rejects the refresh, the session ends and the user is sent to `/login`.
-- **A hard reload (F5, a new tab, closing the browser) means logging in again.** This is deliberate. Without persisted storage there is nothing to restore a session from, and a refresh-token cookie would need backend changes and CSRF protection. For an admin tool whose account can change prices, orders and customers, a full re-login after a reload is the safer tradeoff, at the cost of some convenience.
+- **Restoring on page load.** `initSession()` (awaited by the router loaders, with a spinner as the hydrate fallback) exchanges the stored refresh token for a fresh access token before any protected route renders. If the backend rejects it (invalid, expired, reused) the token is removed and the user lands on `/login` with the "session ended" notice. On a network failure or 5xx the token is kept (the user sees `/login` this time, and a reload retries), so an offline blip does not destroy a valid session.
+- **Logout clears everything.** `logout()` removes the stored token synchronously, clears memory and revokes the token on the server (best effort). A rejected refresh or a non-admin account also removes it. A `storage` event signs the other open tabs out too.
+- **Multiple tabs.** Refresh tokens are single-use, so refreshes run under a Web Lock (`navigator.locks`) and re-read the token from storage once the lock is held, so a tab never replays a token another tab just rotated.
+- **Trade-off, and a known follow-up.** Script-readable storage means one XSS bug could steal the refresh token, which is valid for about **60 days**. Mitigations: only the refresh token is stored, it rotates on every use, it is removed on logout and on rejection, the admin-only checks stay, and a CSP should be set in the deployment. **Follow-up (backend, not done yet):** give the _admin_ refresh token a much shorter lifetime, separate from customer/mobile sessions, because the stakes for an admin account are higher. The front end needs no change for that: an expired token just falls back to `/login`.
 - **Admins only.** Every route except `/login` needs a session with `user.role === "admin"` (a route loader checks it before rendering, and `AuthGuard` reacts if the session ends later). If a non-admin account logs in, the dashboard revokes the session it just got (`POST /auth/logout`), shows an Arabic error and grants nothing. The backend enforces the same rule independently (`403 ADMIN_ONLY`), so the front end is never the only barrier.
 - A temporary password (`must_change_password`) blocks the dashboard with an explanation; changing passwords is not built yet.
 
@@ -376,7 +379,7 @@ src/
     shared/     Cross-domain pieces: DataTable, EmptyState, ErrorState, Money, Pager, ConfirmDialog
   lib/
     api/        base.ts (types, errors, bare client), client.ts (authed client), schema.d.ts (generated)
-    auth/       session.ts: in-memory tokens, login/logout, single-flight refresh
+    auth/       session.ts: access token in memory, persisted refresh token, login/logout/initSession, single-flight refresh
     money.ts    Currency-aware formatting; per-currency sums, never mixed
     images.ts   srcset helper for the backend's thumb/medium/large WebP
     errors.ts   ApiError + Arabic messages (backend message first)
