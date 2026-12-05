@@ -6,6 +6,7 @@ import {
   SettingsIcon,
   ShoppingBagIcon,
   TagIcon,
+  TrophyIcon,
   UsersIcon,
   FolderTreeIcon,
   type LucideIcon,
@@ -24,6 +25,7 @@ export type NavItem = {
 export const navItems: readonly NavItem[] = [
   { to: "/", label: m.nav.dashboard, icon: LayoutDashboardIcon, end: true },
   { to: "/products", label: m.nav.products, icon: PackageIcon },
+  { to: "/best-sellers", label: m.nav.bestSellers, icon: TrophyIcon },
   { to: "/categories", label: m.nav.categories, icon: FolderTreeIcon },
   { to: "/brands", label: m.nav.brands, icon: TagIcon },
   { to: "/orders", label: m.nav.orders, icon: ShoppingBagIcon },

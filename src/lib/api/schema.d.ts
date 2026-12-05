@@ -4,6 +4,47 @@
  */
 
 export interface paths {
+    /*
+     * HAND-WRITTEN: best-sellers endpoints. The backend that `npm run gen:api` was last run
+     * against did not serve them yet; regenerating replaces these blocks.
+     */
+    "/api/v1/admin/best-sellers": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        /** List Best Sellers: the pinned products in rank order. */
+        get: operations["list_best_sellers_api_v1_admin_best_sellers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/best-sellers/order": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Reorder Best Sellers: product_ids must be exactly the current pinned set. */
+        put: operations["reorder_best_sellers_api_v1_admin_best_sellers_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/best-sellers/{product_id}": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Pin Best Seller: pins a product, or moves an existing pin (409 BEST_SELLER_PIN_LIMIT beyond 24). */
+        put: operations["pin_best_seller_api_v1_admin_best_sellers__product_id__put"];
+        post?: never;
+        /** Unpin Best Seller */
+        delete: operations["unpin_best_seller_api_v1_admin_best_sellers__product_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -892,6 +933,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/realtime/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Ticket
+         * @description Exchange the access token for a single-use ticket (valid 30 s) to open the WebSocket
+         *     at `ws_path?ticket=...`. Same auth as every endpoint: Bearer access token.
+         */
+        post: operations["create_ticket_api_v1_realtime_ticket_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/banners": {
         parameters: {
             query?: never;
@@ -1713,6 +1775,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BestSellerOut (hand-written) */
+        BestSellerOut: {
+            product_id: number;
+            slug: string;
+            name: string;
+            rank: number;
+            /** False while the product is hidden or sold out; it keeps its slot. */
+            is_visible: boolean;
+        };
+        /** BestSellerPin (hand-written) */
+        BestSellerPin: {
+            position?: number | null;
+        };
+        /** BestSellerOrder (hand-written) */
+        BestSellerOrder: {
+            product_ids: number[];
+        };
         /** AccountDelete */
         AccountDelete: {
             /** Current Password */
@@ -4226,6 +4305,17 @@ export interface components {
             /** Temporary Password */
             temporary_password: string;
         };
+        /** TicketOut */
+        TicketOut: {
+            /** Ticket */
+            ticket: string;
+            /** Expires In */
+            expires_in: number;
+            /** Ws Path */
+            ws_path: string;
+            /** Max Connection Seconds */
+            max_connection_seconds: number;
+        };
         /** TimelineStepOut */
         TimelineStepOut: {
             status: components["schemas"]["OrderStatus"];
@@ -4465,6 +4555,62 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    /*
+     * HAND-WRITTEN: best-sellers endpoints. The backend that `npm run gen:api` was last run
+     * against did not serve them yet; regenerating replaces these blocks.
+     */
+    list_best_sellers_api_v1_admin_best_sellers_get: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["BestSellerOut"][] } };
+            /** @description Validation Error */
+            422: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": components["schemas"]["HTTPValidationError"] };
+            };
+        };
+    };
+    reorder_best_sellers_api_v1_admin_best_sellers_order_put: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["BestSellerOrder"] } };
+        responses: {
+            /** @description Successful Response */
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["BestSellerOut"][] } };
+            /** @description Validation Error */
+            422: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": components["schemas"]["HTTPValidationError"] };
+            };
+        };
+    };
+    pin_best_seller_api_v1_admin_best_sellers__product_id__put: {
+        parameters: { query?: never; header?: never; path: { product_id: number }; cookie?: never };
+        requestBody?: { content: { "application/json": components["schemas"]["BestSellerPin"] } };
+        responses: {
+            /** @description Successful Response */
+            200: { headers: { [name: string]: unknown }; content?: never };
+            /** @description Validation Error */
+            422: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": components["schemas"]["HTTPValidationError"] };
+            };
+        };
+    };
+    unpin_best_seller_api_v1_admin_best_sellers__product_id__delete: {
+        parameters: { query?: never; header?: never; path: { product_id: number }; cookie?: never };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: { headers: { [name: string]: unknown }; content?: never };
+            /** @description Validation Error */
+            422: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": components["schemas"]["HTTPValidationError"] };
+            };
+        };
+    };
     register_api_v1_auth_register_post: {
         parameters: {
             query?: never;
@@ -6085,6 +6231,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_ticket_api_v1_realtime_ticket_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOut"];
                 };
             };
         };

@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout";
 import { AuthGuard } from "@/features/auth";
 import { initSession, isAdminSession } from "@/lib/auth/session";
 import { BannersPage } from "@/pages/banners";
+import { BestSellersPage } from "@/pages/best-sellers";
 import { BrandsPage } from "@/pages/brands";
 import { CategoriesPage } from "@/pages/categories";
 import {
@@ -79,6 +80,7 @@ export const router = createBrowserRouter([
               { path: "products", element: <ProductsPage /> },
               { path: "products/new", element: <ProductCreatePage /> },
               { path: "products/:id/edit", element: <ProductEditPage /> },
+              { path: "best-sellers", element: <BestSellersPage /> },
               { path: "categories", element: <CategoriesPage /> },
               { path: "categories/new", element: <CategoryCreatePage /> },
               { path: "categories/:id/edit", element: <CategoryEditPage /> },
